@@ -8,17 +8,17 @@ version = "0.1.0"
 description = "TG Boiler Big Backend"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi>=0.162.4",
-    "uvicorn[standard]>=0.54.0",
-    "pydantic>=2.14.3",
-    "pydantic-settings>=2.16.2",
-    "sqlalchemy[asyncio]>=2.1.8",
+    "fastapi>=0.165.0",
+    "uvicorn[standard]>=0.55.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "sqlalchemy[asyncio]>=2.1.9",
     "asyncpg>=0.32",
     "alembic>=1.20.1",
-    "redis>=8.1",
-    "temporalio>=1.36",
+    "redis>=8.2",
+    "temporalio>=1.37",
     "structlog>=26.1",
-    "httpx>=0.28.1",
+    "httpx>=0.29.0",
 ]
 
 [project.scripts]

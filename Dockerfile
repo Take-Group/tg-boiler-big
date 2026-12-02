@@ -11,14 +11,14 @@
 
 
 # --- Źródło binarki Bun (kopiowana do finalnego obrazu) ----------------------
-FROM oven/bun:1.4.4 AS bun-binary
+FROM oven/bun:1.4.5 AS bun-binary
 
 
 # --- Build frontendu: Next.js w trybie standalone ----------------------------
 # WAŻNE: katalogi robocze etapów budowania muszą być identyczne ze ścieżkami
 # w obrazie finalnym. Środowisko wirtualne uv zapisuje absolutne ścieżki
 # w shebangach, więc przeniesienie go pod inny katalog je psuje.
-FROM oven/bun:1.4.4 AS frontend-build
+FROM oven/bun:1.4.5 AS frontend-build
 
 USER root
 WORKDIR /app/frontend
@@ -36,7 +36,7 @@ RUN bun run build
 
 
 # --- Build backendu: zależności Pythona + kod aplikacji ----------------------
-FROM ghcr.io/astral-sh/uv:0.13.7-python3.14-trixie-slim AS backend-build
+FROM ghcr.io/astral-sh/uv:0.13.12-python3.14-trixie-slim AS backend-build
 
 WORKDIR /app/backend
 
@@ -52,7 +52,7 @@ RUN uv sync --frozen --no-dev
 
 
 # --- Obraz finalny: backend i frontend pod jednym supervisorem ---------------
-FROM ghcr.io/astral-sh/uv:0.13.7-python3.14-trixie-slim AS app
+FROM ghcr.io/astral-sh/uv:0.13.12-python3.14-trixie-slim AS app
 
 ENV TZ=Europe/Warsaw \
     PYTHONUNBUFFERED=1 \
@@ -101,7 +101,7 @@ CMD ["supervisord", "--nodaemon", "--configuration", "/etc/supervisor/supervisor
 
 
 # --- PostgreSQL --------------------------------------------------------------
-FROM postgres:18.6 AS postgres
+FROM postgres:18.7 AS postgres
 
 ENV TZ=Europe/Warsaw
 
@@ -114,7 +114,7 @@ USER postgres
 
 
 # --- Redis -------------------------------------------------------------------
-FROM redis:8.10.3-alpine AS redis
+FROM redis:8.12.0-alpine AS redis
 
 ENV TZ=Europe/Warsaw
 
