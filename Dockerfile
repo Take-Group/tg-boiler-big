@@ -115,6 +115,7 @@ USER postgres
 
 # --- Redis -------------------------------------------------------------------
 FROM redis:8.12.0-alpine AS redis
+RUN apk upgrade --no-cache
 
 ENV TZ=Europe/Warsaw
 
