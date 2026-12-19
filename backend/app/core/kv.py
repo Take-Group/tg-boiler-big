@@ -1,4 +1,4 @@
-"""Key-value store, counters, HyperLogLog and sliding windows on Postgres. Replaces Redis.
+"""Key-value store, counters, HyperLogLog and sliding windows on Postgres.
 
 Call `configure(session_factory)` once at startup. Every call runs in its own short transaction, so it
 never joins or blocks the caller's request transaction. Expired rows are invisible on read and
@@ -47,7 +47,7 @@ async def get(key: str) -> str | None:
         )
 
 
-async def set(  # noqa: A001 (mirrors Redis SET)
+async def set(  # noqa: A001 (the module is used as `kv.set`)
     key: str, value: str, *, ttl: float | None = None, only_if_absent: bool = False
 ) -> bool:
     """Store `value`. With `only_if_absent`, keep a live existing value and return False."""
@@ -65,7 +65,7 @@ async def set(  # noqa: A001 (mirrors Redis SET)
 
 
 async def pop(key: str) -> str | None:
-    """Delete `key` and return its live value, atomically, like Redis `GETDEL`. For one-time tokens."""
+    """Delete `key` and return its live value in one statement. For one-time tokens."""
     async with _session() as session, session.begin():
         return await session.scalar(
             text(
@@ -86,7 +86,7 @@ async def delete(key: str) -> None:
 
 
 async def incr(key: str, *, ttl: float | None = None) -> int:
-    """Add 1 and return the new value. `ttl` applies when the counter starts, like Redis `EXPIRE NX`."""
+    """Add 1 and return the new value. `ttl` applies only when the counter starts."""
     async with _session() as session, session.begin():
         value = await session.scalar(
             text(
@@ -104,7 +104,7 @@ async def incr(key: str, *, ttl: float | None = None) -> int:
 
 
 async def ttl(key: str) -> int:
-    """Seconds until `key` expires: -1 without expiry, -2 when missing, like Redis `TTL`."""
+    """Seconds until `key` expires: -1 without expiry, -2 when missing."""
     async with _session() as session:
         row = (
             await session.execute(
@@ -136,7 +136,7 @@ async def hll_add(key: str, member: str, *, ttl: float | None = None) -> None:
 
 
 async def hll_count(key: str) -> int:
-    """Estimated number of distinct members, standard error about 0.8%, like Redis `PFCOUNT`."""
+    """Estimated number of distinct members, standard error about 0.8%."""
     async with _session() as session:
         ranks = (
             (

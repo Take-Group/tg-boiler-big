@@ -1,6 +1,6 @@
 name: tg-boiler-big
 
-# Postgres holds everything: tables, the job queue (Procrastinate) and the kv cache. No Redis, no Temporal.
+# Postgres holds everything: tables, the job queue (Procrastinate) and the kv cache.
 # Every container has a memory limit: a leak stops one container, not the machine.
 
 x-backend-env: &backend-env
@@ -21,11 +21,15 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
     mem_limit: 512m
+    # Docker gives 64 MB of /dev/shm by default; parallel queries need more.
+    shm_size: 128m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d tg_boiler_big"]
-      interval: 5s
+      interval: 30s
       timeout: 3s
-      retries: 10
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
 
   # One-off: migrates the database, then exits. The API starts only after it succeeds.
   migrate:

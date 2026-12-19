@@ -15,12 +15,17 @@ Postgres is the only service with data: tables, the job queue and the kv cache.
 3. `backend` starts after `migrate` succeeds: FastAPI plus the job worker in one process.
 4. `frontend` starts after `backend` is healthy. It reaches the API at `API_INTERNAL_URL=http://backend:8000`.
 
-Each service runs one process and has `mem_limit`. Measured idle on 19.12.2026:
-backend ~90 MiB, frontend ~32 MiB, postgres ~45 MiB.
+Each service runs one process and has `mem_limit`. Idle memory:
+backend ~80 MiB, frontend ~31 MiB, postgres ~35 MiB.
 
 ## Pitfalls
-- The backend venv is built at `/app/backend` in `backend-build` and copied to the same path.
+- The backend venv is built at `/app/backend/.venv` in `backend-deps` and copied to the same path.
   Its scripts hold absolute paths, so never change one path without the other.
+- The venv and the code are separate layers: a code change rebuilds and ships only the code layer.
+  Never copy the code into `backend-deps`, or every change ships the whole venv again.
+- The project is not installed into the venv. `serve` and `worker` are small scripts in
+  `/usr/local/bin` and `PYTHONPATH=/app/backend` finds the `app` package.
+- Health checks probe every second while a container starts, then every 30 s.
 - The frontend runtime image has no `node_modules`: `astro build` bundles every dependency
   (`vite.ssr.noExternal` in `astro.config.mjs`). A package with native binaries needs a different plan.
 - A failed migration stops `backend` from starting. Read `docker compose logs migrate`.

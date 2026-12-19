@@ -6,12 +6,12 @@
 - **Alembic** do migracji bazy danych
 - **Pydantic 2** do walidacji danych i konfiguracji
 - **Procrastinate** jako kolejka zadań w tle, w tej samej bazie Postgres
-- **`app/core/kv.py`** zamiast Redisa: cache z TTL, jednorazowe tokeny, liczniki, limity zapytań
+- **`app/core/kv.py`**: cache z TTL, jednorazowe tokeny, liczniki, limity zapytań, wszystko w Postgresie
 - **structlog** do logowania, **httpx** jako async HTTP client
 - **uv** jako package manager
 
-Postgres to jedyny serwis z danymi. Nie dodawaj Redisa, Temporala, RabbitMQ
-ani Celery: kolejka i cache mieszczą się w Postgresie.
+Postgres to jedyny serwis z danymi. Kolejka i cache mieszczą się w nim, więc
+nie dodawaj osobnego serwera kolejki ani cache bez decyzji użytkownika.
 
 ---
 

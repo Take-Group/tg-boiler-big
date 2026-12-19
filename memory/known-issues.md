@@ -1,7 +1,7 @@
 # Known issues & workarounds
 
 ## TypeScript przypięty do 6.x (frontend)
-**Nie aktualizuj TypeScript do 7.x** (stan na 2026-12-19).
+**Nie aktualizuj TypeScript do 7.x.**
 
 `@astrojs/check` 0.9.12 (`bun run check`) wymaga `typescript` `^5 || ^6`.
 Odblokować, gdy `@astrojs/check` doda TS 7 do peerDependencies.
@@ -37,27 +37,7 @@ kasowana w naszym `Dockerfile` (`rm /usr/local/bin/gosu`) i **w finalnym
 systemie plików nie ma żadnej binarki Go** (zweryfikowane skanem
 `find / -xdev -type f -perm -u+x` + `grep go1.`). Nie ma tu czego naprawiać.
 
-## Lokalny wolumen PostgreSQL z obcą historią Alembic — ROZWIĄZANE
-
-Wolumen PostgreSQL zawierał obcą rewizję Alembic
-`478be46c25fa`, przez co `alembic upgrade head` padał z
-`Can't locate revision identified by '478be46c25fa'` (katalog
-`backend/alembic/versions/` jest pusty — jest tylko `.gitkeep`) i kontener
-`app` nie startował.
-
-2026-08-03 użytkownik zdecydował o skasowaniu wolumenu (`docker compose down -v`).
-Uzasadnienie użytkownika: to playground, lokalne dane nie mają wartości —
-liczy się to, żeby stack działał. Po skasowaniu pełny stack startuje
-poprawnie. Przy podobnym problemie w przyszłości nie trzeba się wahać z
-`docker compose down -v`, ale nadal warto o tym poinformować.
-
 ## Porty 3000 i 8000 bywają zajęte przez inny projekt
 
-Aplikacje budowane na tym boilerplate dziedziczą porty 3000 i 8000 i kolidują
-ze sobą, gdy działają równolegle. Na maszynie użytkownika robi to m.in. projekt
-`pulse` (`~/projects/affleaders/pulse`).
-
-Nie zabijaj cudzego stacku. Pełna procedura zmiany portu jest w `AGENTS.md`
-(sekcja „Konflikty portów"), kontekst decyzji w `memory/port-conflicts.md`.
-Sam TG Boiler Big zostaje na 3000/8000 — reguła dotyczy appek budowanych
-na jego bazie.
+Nie zabijaj cudzego stacku. Procedura zmiany portu jest w `AGENTS.md`
+(sekcja „Konflikty portów"), kontekst w `memory/port-conflicts.md`.

@@ -1,8 +1,8 @@
-# Skill: kv on Postgres (instead of Redis)
+# Skill: kv on Postgres
 
 ## What it does
-`backend/app/core/kv.py` gives the Redis calls an app usually needs, on Postgres tables
-`kv`, `kv_members` and `kv_hll` (migration `0001_kv`).
+`backend/app/core/kv.py` keeps short-lived data in Postgres tables `kv`, `kv_members` and `kv_hll`
+(migration `0001_kv`).
 
 | Need | Call |
 |---|---|

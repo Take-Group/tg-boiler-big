@@ -24,7 +24,7 @@ docker compose down -v
 ### Z czego składa się stos
 
 Wszystko trzyma Postgres: tabele aplikacji, kolejkę zadań w tle (Procrastinate)
-i cache klucz-wartość (`app/core/kv.py`). Nie ma Redisa ani Temporala.
+i cache klucz-wartość (`app/core/kv.py`).
 
 | Serwis     | Target `Dockerfile` | Co robi |
 |------------|---------------------|---------|
@@ -33,7 +33,7 @@ i cache klucz-wartość (`app/core/kv.py`). Nie ma Redisa ani Temporala.
 | `backend`  | `backend`           | FastAPI na porcie 8000, w tym samym procesie worker kolejki (`EMBED_WORKER=true`) |
 | `frontend` | `frontend`          | Astro SSR na Bunie, port 3000; `/api/*` z przeglądarki przekazuje do backendu |
 
-Jeden proces na kontener, bez supervisora. Każdy kontener ma limit pamięci
+Jeden proces na kontener. Każdy kontener ma limit pamięci
 w `compose.yaml`. Logi jednego serwisu: `docker compose logs backend`.
 
 Obrazy są budowane produkcyjnie, więc **nie ma hot-reloadu**. Po zmianie kodu:
@@ -217,7 +217,7 @@ Gdy zmieniasz kod objęty skillem — zaktualizuj też skill. Nieaktualny skill 
 - [new-endpoint.md](skills/backend/new-endpoint.md) — how to add a new REST API endpoint (router → service → schema)
 - [new-model.md](skills/backend/new-model.md) — how to add a SQLAlchemy model + Alembic migration
 - [new-job.md](skills/backend/new-job.md) — zadanie w tle i cron w kolejce na Postgresie
-- [kv.md](skills/backend/kv.md) — cache, tokeny, liczniki i limity zapytań w Postgresie zamiast Redisa
+- [kv.md](skills/backend/kv.md) — cache, tokeny, liczniki i limity zapytań w Postgresie
 - [timezone.md](skills/backend/timezone.md) — how Polish time is configured across backend services
 
 **Frontend (`skills/frontend/`):**
