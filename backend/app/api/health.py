@@ -2,33 +2,21 @@ from fastapi import APIRouter
 from sqlalchemy import text
 
 from app.database import async_session
-from app.redis import redis_client
 
-router = APIRouter()
+router = APIRouter(prefix="/health")
 
 
-@router.get("/health")
+@router.get("")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/health/ready")
+@router.get("/ready")
 async def readiness() -> dict[str, str | bool]:
-    checks: dict[str, str | bool] = {}
-
     try:
         async with async_session() as session:
             await session.execute(text("SELECT 1"))
-        checks["database"] = True
+        database = True
     except Exception:
-        checks["database"] = False
-
-    try:
-        await redis_client.ping()
-        checks["redis"] = True
-    except Exception:
-        checks["redis"] = False
-
-    all_ok = all(checks.values())
-    checks["status"] = "ok" if all_ok else "degraded"
-    return checks
+        database = False
+    return {"database": database, "status": "ok" if database else "degraded"}

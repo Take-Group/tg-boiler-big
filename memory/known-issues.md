@@ -1,56 +1,17 @@
 # Known issues & workarounds
 
-## ESLint przypięty do 9.x (frontend)
-**Nie aktualizuj ESLint do 10.x** dopóki Next.js 16 tego nie wspiera.
-
-ESLint 10 usunął przestarzałe API `context.getFilename()`, którego nadal używa
-`eslint-plugin-react` dołączany przez `eslint-config-next` (Next 16.2.x). Skutek:
-`bun run lint` wywala się z `TypeError: ...getFilename is not a function`.
-
-Dlatego w `frontend/package.json` ESLint jest trzymany na `^9` (nie `^10`),
-mimo `bun update --latest`. Przy kolejnych aktualizacjach pomijaj ten pakiet,
-chyba że `eslint-config-next` ogłosi wsparcie dla ESLint 10.
-
 ## TypeScript przypięty do 6.x (frontend)
-**Nie aktualizuj TypeScript do 7.x** (stan na 2026-07-14).
+**Nie aktualizuj TypeScript do 7.x** (stan na 2026-12-19).
 
-TypeScript 7 (natywny kompilator) przechodzi `tsc --noEmit`, ale wywala
-`bun run lint`: `@typescript-eslint/typescript-estree` (ciągnięty przez
-`eslint-config-next`) czyta z API TS enum, którego nie ma w TS 7
-(`TypeError: Cannot read properties of undefined (reading 'Cjs')`).
+`@astrojs/check` 0.9.12 (`bun run check`) wymaga `typescript` `^5 || ^6`.
+Odblokować, gdy `@astrojs/check` doda TS 7 do peerDependencies.
 
-Dlatego w `frontend/package.json` TypeScript jest trzymany na `^6`.
-Odblokować, gdy `@typescript-eslint` ogłosi wsparcie dla TS 7.
+## Procrastinate: aktualizacja wymaga migracji
 
-## Redis 8 (backend)
-Obrazy i klient podbite z Redis 7 → 8 (`redis:8-alpine`, `redis-py` 8.x).
-Redis 8 jest na licencji AGPLv3/RSALv2/SSPLv1 — dla boilerplate'u OK, ale
-warto pamiętać przy komercyjnym użyciu.
-
-## Temporal UI usunięte
-Panel `temporal-ui` (port 8233) wyrzucony z `compose.yaml` —
-sam serwer `temporal` zostaje, bo worker go potrzebuje. Serwer działa na
-wspieranym `temporalio/server`; schemat i namespace inicjalizują osobne,
-krótkotrwałe kontenery `temporalio/admin-tools`. Port 7233 nie jest
-publikowany na hoście.
-
-## Upstreamowe CVE w obrazach Temporal
-
-Trivy może nadal zgłaszać podatności w skompilowanych binariach Go
-dostarczanych przez oficjalne obrazy Temporal. Nie da się ich naprawić
-aktualizacją pakietów aplikacji. Przy kolejnych wydaniach obrazów sprawdź,
-czy upstream opublikował wersję z poprawionym Go/gRPC, i aktualizuj przypięte
-tagi po pełnym teście Docker Compose.
-
-## `shadcn` jest devDependency, nie dependency
-
-Pakiet `shadcn` to CLI + arkusz `shadcn/tailwind.css` importowany w
-`src/app/globals.css`. Potrzebny **wyłącznie na etapie budowania** — wynik
-`next build --output standalone` go nie zawiera. Trzymanie go w
-`dependencies` ciągnęło do audytu cały jego łańcuch (`@modelcontextprotocol/sdk`,
-`ts-morph`, `@dotenvx/dotenvx`, `hono`, `undici`, `ip-address`, `cosmiconfig`)
-i odpowiadało za większość zgłoszeń `bun audit`. Nie przenoś go z powrotem do
-`dependencies`.
+Schemat kolejki tworzy migracja `0002_procrastinate` z pakietu w wersji 3.12.0.
+Podbicie `procrastinate` w `pyproject.toml` wymaga nowej migracji, która wykona
+pliki z `procrastinate/sql/migrations` między starą a nową wersją. Bez niej
+worker może paść na brakującej kolumnie albo funkcji.
 
 ## Bun nie obsługuje zagnieżdżonych `overrides`
 
@@ -67,22 +28,6 @@ da — złamie jedną z gałęzi. Rozwiązanie: **skasuj `bun.lock` i zrób
 i zostawia przypięte tranzytywne; świeża rozwiązywalność podnosi każdą z nich
 do najwyższej wersji mieszczącej się w jej zakresie semver — a łatki
 bezpieczeństwa zwykle się w tych zakresach mieszczą.
-
-## Nienaprawialne CVE w obrazie `app` (perl, jaraco-context)
-
-`docker scout` zgłasza w obrazie `app` dwa pakiety, których **nie da się
-naprawić** i które nie są osiągalne z kodu aplikacji:
-
-- **`perl-base` 5.40.1-6** (2× CRITICAL, 2× HIGH) — pakiet *essential* Debiana
-  trixie, bez poprawki upstream i bez możliwości odinstalowania.
-- **`jaraco-context` 6.0.1** (CVE-2026-23949, HIGH) — wchodzi przez
-  `python3-pkg-resources`, od którego zależy apt-owy `supervisor`.
-  Poprawiona wersja to 6.1.0, Debian trixie jej nie ma.
-
-Żaden z nich nie jest wywoływany przez API, worker ani frontend. Przy kolejnym
-przeglądzie sprawdź, czy Debian wydał poprawki; alternatywą jest porzucenie
-apt-owego `supervisora` na rzecz instalacji przez `uv` w osobnym venv
-(usuwa `python3-pkg-resources` z obrazu), ale to zmienia ścieżkę startu kontenera.
 
 ## Fałszywy alarm: CVE Go w obrazie `postgres`
 

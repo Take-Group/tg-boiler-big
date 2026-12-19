@@ -1,54 +1,35 @@
-# Skill: New Page
+# Skill: New page
 
 ## What it does
-Adds a new route/page using Next.js 16 App Router.
+Adds a page to the admin panel. A file in `src/pages/` is a URL.
 
 ## Files involved
-- `src/app/<route>/page.tsx` — page component (create)
-- `src/app/<route>/loading.tsx` — loading state (optional, recommended)
-- `src/app/<route>/error.tsx` — error boundary (optional, recommended)
-- `src/app/<route>/layout.tsx` — layout wrapper (optional, if page needs its own layout)
+- `src/pages/<route>.astro`: the page (`src/pages/users/[id].astro` gives `/users/42`)
+- `src/layouts/AdminLayout.astro`: the panel shell every page uses
+- `src/components/Sidebar.astro`: menu entries (`items`)
 
 ## Flow
-1. **Create route directory** at `src/app/<route>/`
-2. **Create page.tsx** — default export, server component by default
-3. **Add loading.tsx** — shown while page or data loads (Suspense boundary)
-4. **Add error.tsx** — catches errors in the page tree (`"use client"` required)
+1. Create the page. The frontmatter runs on the server for every request: fetch data there.
+   ```astro
+   ---
+   import AdminLayout from '@/layouts/AdminLayout.astro';
+   import { apiFetch } from '@/lib/api';
 
-## Example
-```tsx
-// src/app/dashboard/page.tsx
-export const metadata = {
-  title: "Dashboard",
-};
+   type User = { id: number; name: string };
+   const users = await apiFetch<User[]>('/users');
+   ---
 
-export default function DashboardPage() {
-  return (
-    <main className="container mx-auto p-6">
-      <h1 className="text-2xl font-bold">Dashboard</h1>
-    </main>
-  );
-}
-
-// src/app/dashboard/loading.tsx
-export default function Loading() {
-  return <div className="container mx-auto p-6">Loading...</div>;
-}
-
-// src/app/dashboard/error.tsx
-"use client";
-
-export default function Error({ error, reset }: { error: Error; reset: () => void }) {
-  return (
-    <div className="container mx-auto p-6">
-      <h2>Something went wrong</h2>
-      <button onClick={reset}>Try again</button>
-    </div>
-  );
-}
-```
+   <AdminLayout title="Users">
+     <h1 class="text-2xl font-bold tracking-tight">Users</h1>
+     <ul>{users.map((user) => <li>{user.name}</li>)}</ul>
+   </AdminLayout>
+   ```
+2. Add the menu entry in `Sidebar.astro`: `{ title: 'Users', href: '/users', icon: Users }`
+   (icon from `@lucide/astro`).
+3. URL parameters: `const { id } = Astro.params;`. Query string: `Astro.url.searchParams.get('page')`.
+4. Not found: `return Astro.redirect('/404')` or `new Response(null, { status: 404 })` in the frontmatter.
 
 ## How to extend
-- Nested routes: create subdirectories (e.g., `src/app/dashboard/settings/page.tsx`)
-- Dynamic routes: use `[param]` folder naming (e.g., `src/app/users/[id]/page.tsx`)
-- If the page needs client-side interactivity — extract interactive parts into client components in `src/components/`, keep the page as a server component
+- A page with no data (help, about) may add `export const prerender = true` and is built once.
+- Interaction in the browser: a React island, see `new-component.md`.
+- Never put a page under `src/pages/api/`: that path belongs to the backend.

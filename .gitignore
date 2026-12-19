@@ -60,9 +60,6 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# === Temporal ===
-# Temporal local data (if running outside Docker)
-temporal-data/
 
 # === AI Tools ===
 .claude/

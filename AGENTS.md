@@ -21,40 +21,38 @@ Aby świadomie usunąć dane:
 docker compose down -v
 ```
 
-### Jak zbudowany jest obraz
+### Z czego składa się stos
 
-Główny `Dockerfile` (kontekst budowania = katalog główny) ma trzy targety:
+Wszystko trzyma Postgres: tabele aplikacji, kolejkę zadań w tle (Procrastinate)
+i cache klucz-wartość (`app/core/kv.py`). Nie ma Redisa ani Temporala.
 
-| Target     | Co zawiera                                                        |
-|------------|-------------------------------------------------------------------|
-| `app`      | backend (API + worker + migracje) **i** frontend w jednym kontenerze |
-| `postgres` | PostgreSQL 18 ze strefą `Europe/Warsaw`                            |
-| `redis`    | Redis 8 ze strefą `Europe/Warsaw`                                  |
+| Serwis     | Target `Dockerfile` | Co robi |
+|------------|---------------------|---------|
+| `postgres` | `postgres`          | PostgreSQL 18 ze strefą `Europe/Warsaw` |
+| `migrate`  | `backend`           | jednorazowo `alembic upgrade head`, potem się kończy |
+| `backend`  | `backend`           | FastAPI na porcie 8000, w tym samym procesie worker kolejki (`EMBED_WORKER=true`) |
+| `frontend` | `frontend`          | Astro SSR na Bunie, port 3000; `/api/*` z przeglądarki przekazuje do backendu |
 
-Kontener `app` przy starcie wykonuje migracje Alembic (`docker/entrypoint.sh`),
-a następnie uruchamia trzy procesy pod supervisorem
-(`docker/supervisord.conf`): `api`, `worker` i `frontend`. Logi wszystkich
-trzech trafiają na wspólny stdout — `docker compose logs app`.
+Jeden proces na kontener, bez supervisora. Każdy kontener ma limit pamięci
+w `compose.yaml`. Logi jednego serwisu: `docker compose logs backend`.
 
-Frontend jest budowany produkcyjnie (`next build`, tryb `standalone`), więc
-**nie ma hot-reloadu ani watch mode**. Po zmianie kodu backendu lub frontendu
-trzeba przebudować obraz:
+Obrazy są budowane produkcyjnie, więc **nie ma hot-reloadu**. Po zmianie kodu:
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
-Podgląd i restart pojedynczego procesu bez restartu całego kontenera:
+Restart jednego serwisu bez przebudowy:
 ```bash
-docker compose exec app supervisorctl -c /etc/supervisor/supervisord.conf status
-docker compose exec app supervisorctl -c /etc/supervisor/supervisord.conf restart api
+docker compose restart backend
 ```
 
 ### Dostępne adresy po uruchomieniu
-| Serwis       | Adres                          |
-|--------------|--------------------------------|
-| Frontend     | http://localhost:3000           |
-| API          | http://localhost:8000           |
-| API health   | http://localhost:8000/health    |
+| Serwis       | Adres                              |
+|--------------|------------------------------------|
+| Frontend     | http://localhost:3000              |
+| API          | http://localhost:8000/api          |
+| API health   | http://localhost:8000/api/health   |
+| API docs     | http://localhost:8000/docs         |
 
 ---
 
@@ -93,18 +91,14 @@ lsof -nP -iTCP:3000 -sTCP:LISTEN
    użytkownika:
    - `AGENTS.md` — tabela „Dostępne adresy po uruchomieniu" powyżej
    - `backend/AGENTS.md` — sekcja „Dostępne adresy"
-   - `frontend/AGENTS.md` i `frontend/README.md`
-   - `skills/frontend/api-communication.md` — domyślny `NEXT_PUBLIC_API_URL`
-   - `NEXT_PUBLIC_API_URL` w `compose.yaml`, jeśli frontend woła API
-     z przeglądarki (przeglądarka używa portu **hosta**, nie nazwy serwisu)
+   - `frontend/AGENTS.md`
 4. Jeżeli z jakiegoś powodu zmieniasz też port **wewnątrz** kontenera,
-   zaktualizuj dodatkowo: `Dockerfile` (`EXPOSE`, `ENV PORT`),
-   `docker/supervisord.conf` (`uvicorn --port`), healthcheck serwisu `app`
-   w `compose.yaml`, `backend/app/config.py` (`port`).
+   zaktualizuj dodatkowo: `Dockerfile` (`EXPOSE`, `ENV PORT`, `HEALTHCHECK`)
+   i `API_INTERNAL_URL` serwisu `frontend` w `compose.yaml`.
 5. **Napisz użytkownikowi, jakie porty wybrałeś i dlaczego.**
 
-Porty `5432` (PostgreSQL), `6379` (Redis) i `7233` (Temporal) nie są
-publikowane na hoście i nie mogą kolidować — nie ruszaj ich.
+Port `5432` (PostgreSQL) nie jest publikowany na hoście i nie może
+kolidować. Nie ruszaj go.
 
 ---
 
@@ -114,8 +108,8 @@ Projekt składa się z dwóch głównych folderów:
 
 | Folder       | Opis                                                        |
 |--------------|-------------------------------------------------------------|
-| `backend/`   | Python 3.14+, FastAPI, SQLAlchemy, Temporal, Redis          |
-| `frontend/`  | Next.js 16, React 19, TypeScript, Tailwind CSS, Bun         |
+| `backend/`   | Python 3.15, FastAPI, SQLAlchemy, Alembic, Procrastinate     |
+| `frontend/`  | Astro 7, Tailwind CSS 4, TypeScript, Bun, React tylko w wyspach |
 
 **Szczegóły stacku technologicznego i instrukcje pracy z kodem znajdziesz w `AGENTS.md` wewnątrz każdego folderu:**
 - [backend/AGENTS.md](backend/AGENTS.md)
@@ -129,7 +123,7 @@ Projekt składa się z dwóch głównych folderów:
 Ten projekt to boilerplate do kodowania z pomocą AI. Użytkownicy tego projektu to osoby nietechniczne — kod musi być idioto-odporny, czytelny i dobrze zorganizowany.
 
 ### Podział odpowiedzialności
-- **`backend/`** — cała logika biznesowa, przetwarzanie danych, workflow, integracje z zewnętrznymi serwisami. Backend wystawia endpointy REST API, z których korzysta frontend.
+- **`backend/`** — cała logika biznesowa, przetwarzanie danych, zadania w tle, integracje z zewnętrznymi serwisami. Backend wystawia endpointy REST API, z których korzysta frontend.
 - **`frontend/`** — część wizualna, UI, interakcja z użytkownikiem. Frontend komunikuje się z backendem wyłącznie przez endpointy API.
 
 **Nigdy nie mieszaj tych warstw.** Logika biznesowa nie trafia do frontendu. Kod wizualny nie trafia do backendu.
@@ -137,8 +131,8 @@ Ten projekt to boilerplate do kodowania z pomocą AI. Użytkownicy tego projektu
 ### Sposób pracy — Plan Mode
 Gdy użytkownik opisze nową funkcjonalność, **zawsze najpierw wejdź w Plan Mode** i rozplanuj całość:
 1. Zadaj pytania doprecyzowujące (jeśli potrzeba)
-2. Zaplanuj co musi powstać po stronie **backendu** (endpointy, serwisy, modele, workflow)
-3. Zaplanuj co musi powstać po stronie **frontendu** (strony, komponenty, hooki, wywołania API)
+2. Zaplanuj co musi powstać po stronie **backendu** (endpointy, serwisy, modele, zadania w tle)
+3. Zaplanuj co musi powstać po stronie **frontendu** (strony, komponenty, wyspy, wywołania API)
 4. Określ kontrakt API między backendem a frontendem (URL, metoda, request body, response)
 5. Dopiero po zatwierdzeniu planu przez użytkownika — zacznij implementację
 
@@ -180,7 +174,7 @@ Uzasadnienie: duże pliki zapychają kontekst AI i uniemożliwiają efektywną p
 ### Weryfikacja przed odpowiedzią
 Za każdym razem gdy zmieniasz kod, **zanim powiesz użytkownikowi że jest gotowe**, musisz:
 1. **Sprawdzić poprawność kodu** — uruchom lintery/type-checkery aby upewnić się, że nie ma błędów importów, brakujących zależności ani warningów
-2. **Ręcznie zweryfikować działanie** — jeśli to endpoint: wyślij request i sprawdź czy zwraca poprawny status. Jeśli to job/workflow: uruchom go i zweryfikuj wynik
+2. **Ręcznie zweryfikować działanie** — jeśli to endpoint: wyślij request i sprawdź czy zwraca poprawny status. Jeśli to zadanie w tle: wrzuć je do kolejki i sprawdź jego status i wynik
 3. **Nie zgłaszaj niczego jako gotowe** dopóki ręczna weryfikacja i kontrole jakości nie przejdą pomyślnie
 
 ### Pamięć projektu
@@ -219,17 +213,17 @@ Gdy zmieniasz kod objęty skillem — zaktualizuj też skill. Nieaktualny skill 
 #### Lista skilli
 
 **Backend (`skills/backend/`):**
-- [docker-single-image.md](skills/backend/docker-single-image.md) — jeden Dockerfile i jeden kontener dla backendu i frontendu
+- [docker.md](skills/backend/docker.md) — jeden Dockerfile, serwisy compose, limity pamięci, osobny worker
 - [new-endpoint.md](skills/backend/new-endpoint.md) — how to add a new REST API endpoint (router → service → schema)
 - [new-model.md](skills/backend/new-model.md) — how to add a SQLAlchemy model + Alembic migration
-- [new-workflow.md](skills/backend/new-workflow.md) — how to add a Temporal workflow + activities
-- [temporal-local-stack.md](skills/backend/temporal-local-stack.md) — how the local Temporal Server is initialized without Web UI
+- [new-job.md](skills/backend/new-job.md) — zadanie w tle i cron w kolejce na Postgresie
+- [kv.md](skills/backend/kv.md) — cache, tokeny, liczniki i limity zapytań w Postgresie zamiast Redisa
 - [timezone.md](skills/backend/timezone.md) — how Polish time is configured across backend services
 
 **Frontend (`skills/frontend/`):**
-- [new-page.md](skills/frontend/new-page.md) — how to add a new page/route (App Router)
-- [new-component.md](skills/frontend/new-component.md) — how to add a UI component (shadcn + CVA pattern)
-- [api-communication.md](skills/frontend/api-communication.md) — how to connect frontend to backend API (React Query + fetch)
+- [new-page.md](skills/frontend/new-page.md) — nowa strona Astro w panelu
+- [new-component.md](skills/frontend/new-component.md) — komponent `.astro` albo wyspa React, kiedy który
+- [api-communication.md](skills/frontend/api-communication.md) — dane z backendu: na serwerze Astro i z przeglądarki przez `/api`
 - [timezone.md](skills/frontend/timezone.md) — how to format dates consistently in Polish time
 
 ### Firmowe API (MCP — TG Endpoints)

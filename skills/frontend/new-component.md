@@ -1,70 +1,49 @@
-# Skill: New Component
+# Skill: New component
 
 ## What it does
-Adds a new UI component following the shadcn/ui + CVA + Tailwind pattern used in this project.
+Adds a UI piece. Choose the kind first:
 
-## Files involved
-- `src/components/ui/<name>.tsx` — primitive/reusable UI component
-- `src/components/<name>.tsx` — composite/business component
-- `src/lib/utils.ts` — `cn()` utility for className merging
+| Need | Kind | Where |
+|---|---|---|
+| markup, no state (card, badge, table) | `.astro` component | `src/components/` |
+| small toggle (menu, collapse) | `.astro` with a `<script>` | `src/components/` |
+| form with live state, polling, dialog | React island | `src/components/islands/` |
 
-## Flow
-1. **Decide the component type**:
-   - Primitive UI (button, card, input) → `src/components/ui/`
-   - Business/feature component (user-card, order-list) → `src/components/`
-2. **Create the component file**
-3. **Add `"use client"` directive** if the component uses hooks, event handlers, or browser APIs
-4. **Use CVA** for variant management if the component has multiple visual styles
-5. **Use `cn()`** for safe className composition
+An `.astro` component sends no JavaScript to the browser. An island sends React (~70 KB gzip
+on the first island of a page), so use one only for real interaction.
 
-## Example — primitive UI component
-```tsx
-// src/components/ui/badge.tsx
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/lib/utils";
-
-const badgeVariants = cva(
-  "inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground",
-        secondary: "bg-secondary text-secondary-foreground",
-        destructive: "bg-destructive text-destructive-foreground",
-      },
-    },
-    defaultVariants: { variant: "default" },
-  }
-);
-
-interface BadgeProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
-
-export function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+## Example: `.astro` component
+```astro
+---
+// src/components/Badge.astro
+interface Props {
+  variant?: 'default' | 'muted' | 'danger';
 }
+const { variant = 'default' } = Astro.props;
+const styles = {
+  default: 'bg-primary text-primary-foreground',
+  muted: 'bg-muted text-muted-foreground',
+  danger: 'bg-destructive text-white',
+};
+---
+
+<span class:list={['inline-flex rounded-md px-2 py-0.5 text-xs font-semibold', styles[variant]]}><slot /></span>
 ```
 
-## Example — business component
+## Example: React island
 ```tsx
-// src/components/user-card.tsx
-import { Badge } from "@/components/ui/badge";
+// src/components/islands/Counter.tsx
+import { useState } from 'react';
 
-interface UserCardProps {
-  name: string;
-  role: string;
-}
-
-export function UserCard({ name, role }: UserCardProps) {
-  return (
-    <div className="rounded-lg border p-4">
-      <h3 className="font-semibold">{name}</h3>
-      <Badge variant="secondary">{role}</Badge>
-    </div>
-  );
+export default function Counter({ start }: { start: number }) {
+  const [count, setCount] = useState(start);
+  return <button onClick={() => setCount(count + 1)} className="rounded-md bg-primary px-3 py-1">{count}</button>;
 }
 ```
+Used in a page: `<Counter client:load start={1} />`. Props must be serializable (no functions).
+`client:visible` loads the island when it scrolls into view.
 
-## How to extend
-- Check if shadcn/ui already has the component: `bunx shadcn@latest add <name>`
-- Keep components small — if it grows past 200 lines, split into sub-components
-- Props interface always explicitly typed (no `any`)
+## Rules
+- Colours only through theme tokens (`bg-primary`, `text-muted-foreground`, `border-border`), see `src/styles/global.css`.
+- Props interface always explicitly typed, no `any`.
+- Past ~200 lines, split into smaller components.

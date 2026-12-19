@@ -2,71 +2,76 @@
 
 ## Stack
 
-| Warstwa         | Technologia                          |
-| --------------- | ------------------------------------ |
-| Runtime         | Bun                                  |
-| Framework       | Next.js 16 (App Router, standalone)  |
-| Jezyk           | TypeScript 6                         |
-| UI              | React 19, Base UI, shadcn/ui 4       |
-| Style           | Tailwind CSS 4, tw-animate-css, CVA  |
-| State / Fetch   | TanStack React Query 5               |
-| Ikony           | Lucide React                         |
-| Linting         | ESLint 9 (eslint-config-next)        |
+| Warstwa       | Technologia                                              |
+| ------------- | -------------------------------------------------------- |
+| Runtime       | Bun                                                      |
+| Framework     | Astro 7, SSR (`@astrojs/node`, standalone)               |
+| Język         | TypeScript 6                                             |
+| UI            | komponenty `.astro`; React 19 tylko w wyspach (`client:*`) |
+| Style         | Tailwind CSS 4, tokeny w `src/styles/global.css`         |
+| Ikony         | `@lucide/astro`                                          |
 
-## Uruchomienie (jedyny wspierany sposob)
+## Mapa
 
-```bash
-cd tg-boiler-big
-docker compose up --build
-```
+| Ścieżka | Co tam jest |
+|---|---|
+| `src/pages/` | strony; plik = adres (`users.astro` to `/users`) |
+| `src/pages/api/[...path].ts` | przekazuje `/api/*` z przeglądarki do backendu, nie ruszaj |
+| `src/layouts/AdminLayout.astro` | szkielet panelu: menu, nagłówek, treść |
+| `src/components/` | komponenty `.astro`; `Sidebar.astro` trzyma pozycje menu |
+| `src/components/islands/` | komponenty React, które działają w przeglądarce |
+| `src/lib/api.ts` | `apiFetch()`: zapytania do backendu z serwera Astro |
+| `src/lib/date-time.ts` | `formatDateTime()` w czasie polskim |
+| `src/middleware.ts` | nagłówki odpowiedzi: `nosniff`, brak współdzielonego cache |
 
-Frontend nie ma wlasnego `Dockerfile` ani `docker-compose.yml`. Buduje go
-glowny `Dockerfile` w katalogu glownym:
+`src/components/islands/ExampleJob.tsx` to przykład wyspy z kolejką zadań.
+Usuń go razem z `backend/app/api/example.py`.
 
-1. **frontend-build** — obraz Bun instaluje zaleznosci i wykonuje `bun run build`.
-2. **app** — obraz finalny dostaje sam wynik `next build` (standalone) plus
-   binarke `bun`, i serwuje go przez `bun server.js` jako non-root, obok
-   procesow backendu (supervisor).
-
-Next.js jest skonfigurowany z `output: "standalone"` (`next.config.ts`), dzieki czemu `.next/standalone` zawiera minimalny serwer gotowy do deploymentu.
-
-**Nie ma hot-reloadu.** Frontend leci w buildzie produkcyjnym, wiec po kazdej
-zmianie w `src/` trzeba przebudowac obraz (`docker compose up --build`).
-Restart samego procesu frontendu bez przebudowy:
+## Uruchomienie (jedyny wspierany sposób)
 
 ```bash
-docker compose exec app supervisorctl -c /etc/supervisor/supervisord.conf restart frontend
+docker compose up -d --build
 ```
 
-Frontend jest dostepny pod http://localhost:3000. Jesli port 3000 jest zajety
-przez inna aplikacje — nie zabijaj jej. Zmien port zgodnie z procedura
-w glownym [AGENTS.md](../AGENTS.md).
+Frontend nie ma własnego `Dockerfile` ani compose. Główny `Dockerfile` buduje
+go w etapie `frontend-build` (`bun run build`), a target `frontend` dostaje
+sam katalog `dist/` i binarkę Bun, bez `node_modules`.
+
+**Nie ma hot-reloadu.** Po zmianie w `src/` przebuduj: `docker compose up -d --build frontend`.
+
+Frontend działa pod http://localhost:3000. Jeśli port jest zajęty przez inną
+aplikację, nie zabijaj jej. Zmień port zgodnie z procedurą w głównym [AGENTS.md](../AGENTS.md).
+
+Sprawdzenie kodu przed zgłoszeniem gotowości:
+```bash
+cd frontend && bun install && bun run check && bun run build
+```
 
 ## Zasady kodowania
 
+### Astro najpierw, React tylko tam, gdzie trzeba
+- Strona i komponent bez interakcji to `.astro`: renderuje się na serwerze i nie wysyła JavaScriptu.
+- Wyspa React (`src/components/islands/`, `client:load` albo `client:visible`) tylko dla formularzy
+  z walidacją na żywo, odświeżanych tabel, okien dialogowych.
+- Prosty przełącznik (menu, rozwijana sekcja) to `<script>` w komponencie `.astro`, nie wyspa.
+
 ### SOLID
 
-- **S** — Single Responsibility: Kazdy komponent / hook / modul odpowiada za jedna rzecz.
-- **O** — Open/Closed: Rozszerzaj zachowanie przez props / kompozycje, nie przez modyfikacje istniejacych komponentow.
-- **L** — Liskov Substitution: Komponenty wrappujace musza akceptowac te same props co bazowe.
-- **I** — Interface Segregation: Eksportuj male, dedykowane typy. Nie tworz "god" interfejsow.
-- **D** — Dependency Inversion: Komponenty korzystaja z abstrakcji (hooki, providery), nie z bezposrednich importow serwisow.
+- **S** — Single Responsibility: każdy komponent i moduł odpowiada za jedną rzecz.
+- **O** — Open/Closed: rozszerzaj zachowanie przez props i kompozycję, nie przez modyfikację istniejących komponentów.
+- **L** — Liskov Substitution: komponenty opakowujące przyjmują te same props co bazowe.
+- **I** — Interface Segregation: eksportuj małe, dedykowane typy.
+- **D** — Dependency Inversion: komponenty korzystają z `src/lib/`, nie z ręcznych `fetch` rozsianych po kodzie.
 
 ### Limity rozmiaru
 
-- **Maksymalnie 600 linii na plik.** Jesli plik przekracza ten limit — rozdziel go na mniejsze moduly. Celem jest utrzymanie czytelnosci i niedopuszczenie do zapychania kontekstu AI.
+- **Maksymalnie 600 linii na plik.** Jeśli plik przekracza limit, rozdziel go na mniejsze moduły.
 
-### Bezwzgledny zakaz pisania testow automatycznych
+### Bezwzględny zakaz pisania testów automatycznych
 
-**AI nie moze w zadnym przypadku tworzyc ani modyfikowac testow automatycznych.**
+**AI nie może w żadnym przypadku tworzyć ani modyfikować testów automatycznych.**
 
-- Nie tworz plikow testowych, test case'ow, fixture'ow, mockow ani snapshotow.
-- Nie dodawaj frameworkow testowych, skryptow testowych ani konfiguracji testow lub CI.
-- Nie rozszerzaj ani nie poprawiaj istniejacych testow automatycznych.
-- Frontend weryfikuj przez lint, type-check, audyty, build oraz reczne sprawdzenie dzialania w Dockerze.
-
-### Next.js 16
-
-<!-- BEGIN:nextjs-agent-rules -->
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
-<!-- END:nextjs-agent-rules -->
+- Nie twórz plików testowych, test case'ów, fixture'ów, mocków ani snapshotów.
+- Nie dodawaj frameworków testowych, skryptów testowych ani konfiguracji testów lub CI.
+- Nie rozszerzaj ani nie poprawiaj istniejących testów automatycznych.
+- Frontend weryfikuj przez `bun run check`, build, audyt i ręczne sprawdzenie działania w Dockerze.

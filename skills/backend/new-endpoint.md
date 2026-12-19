@@ -12,16 +12,16 @@ Adds a new REST API endpoint to the FastAPI application.
 
 ## Flow
 1. **Define schemas** in `app/schemas/<module>.py` — Pydantic models for request body and response
-2. **Create service** in `app/services/<module>.py` — business logic function that takes deps (session, redis, etc.) and returns data
+2. **Create service** in `app/services/<module>.py` — business logic function that takes deps (session, etc.) and returns data
 3. **Create route module** in `app/api/<module>.py`:
    - Import `APIRouter`
    - Import schemas and service
    - Import deps from `app/api/deps.py`
    - Define endpoint function, call service, return response
-4. **Register router** in `app/api/router.py`:
+4. **Register router** in `app/api/router.py`. `api_router` already adds `/api`, so the URL is `/api/<module>/...`:
    ```python
    from app.api.<module> import router as <module>_router
-   router.include_router(<module>_router, prefix="/<module>", tags=["<module>"])
+   api_router.include_router(<module>_router, prefix="/<module>", tags=["<module>"])
    ```
 
 ## Example
@@ -57,3 +57,4 @@ async def read_user(user_id: int, session: SessionDep):
 - Add more endpoints to the same route module
 - If the module grows past 600 lines — split into sub-routers
 - Always keep business logic in services, not in route handlers
+- Slow work (external APIs, many rows) goes to a background job: `skills/backend/new-job.md`

@@ -5,8 +5,6 @@ import structlog
 
 
 def setup_logging(*, debug: bool = False) -> None:
-    log_level = logging.DEBUG if debug else logging.INFO
-
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,
@@ -25,9 +23,6 @@ def setup_logging(*, debug: bool = False) -> None:
         logger_factory=structlog.stdlib.LoggerFactory(),
         cache_logger_on_first_use=True,
     )
-
-    logging.basicConfig(
-        format="%(message)s",
-        stream=sys.stdout,
-        level=log_level,
-    )
+    logging.basicConfig(format="%(message)s", stream=sys.stdout, level=logging.DEBUG if debug else logging.INFO)
+    # httpx loguje na INFO każdy URL, a URL-e potrafią nieść tokeny.
+    logging.getLogger("httpx").setLevel(logging.WARNING)

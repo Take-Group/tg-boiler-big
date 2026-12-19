@@ -1,0 +1,42 @@
+---
+// Page shell of the panel: menu on the left, header, content. Every page wraps its content in it.
+import '@/styles/global.css';
+import { Menu } from '@lucide/astro';
+import Sidebar from '@/components/Sidebar.astro';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="pl" class="dark h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title} | TG Boiler Big</title>
+  </head>
+  <body class="flex min-h-full">
+    <Sidebar />
+    <div class="flex min-w-0 flex-1 flex-col">
+      <header class="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+        <button id="sidebar-toggle" type="button" class="rounded-md p-1 hover:bg-accent md:hidden" aria-label="Menu">
+          <Menu class="size-5" />
+        </button>
+        <span class="text-sm text-muted-foreground">Admin Panel</span>
+      </header>
+      <main class="flex-1 p-6">
+        <slot />
+      </main>
+    </div>
+    <script>
+      const sidebar = document.getElementById('sidebar');
+      document.getElementById('sidebar-toggle')?.addEventListener('click', () => {
+        if (sidebar) sidebar.dataset.open = sidebar.dataset.open === 'true' ? 'false' : 'true';
+      });
+    </script>
+  </body>
+</html>

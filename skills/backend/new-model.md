@@ -14,16 +14,14 @@ Adds a new SQLAlchemy model and generates an Alembic migration.
    - Define table using `Mapped` type annotations (SQLAlchemy 2.0 style)
 2. **Export model** in `app/models/__init__.py`:
    - Import the new model so Alembic's autogenerate detects it
-3. **Generate migration**:
+3. **Generate migration** against the running database. Rebuild first, so the image has the new model:
    ```bash
-   uv run alembic revision --autogenerate -m "add <table_name> table"
+   docker compose up -d --build
+   docker compose run --rm -v ./backend/alembic/versions:/app/backend/alembic/versions migrate \
+     alembic revision --autogenerate -m "add <table_name> table"
    ```
-4. **Review** the generated migration file in `alembic/versions/`
-5. **Apply migration**:
-   ```bash
-   uv run alembic upgrade head
-   ```
-   In Docker this happens automatically on container start.
+4. **Review** the generated migration file in `backend/alembic/versions/`
+5. **Apply migration**: `docker compose up -d --build`. The `migrate` service runs `alembic upgrade head` before the API starts.
 
 ## Example
 ```python
@@ -47,6 +45,9 @@ from app.models.user import User
 
 __all__ = ["Base", "User"]
 ```
+
+## Pitfalls
+- `alembic/env.py` hides the tables of `app.core` (kv, `procrastinate_*`) from autogenerate. Without that filter a migration would drop them.
 
 ## How to extend
 - Add relationships between models using `relationship()` and `ForeignKey`

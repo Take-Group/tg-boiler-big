@@ -1,0 +1,33 @@
+---
+// Left menu. A new page gets its entry in `items`. On a narrow screen the menu opens from the header button.
+import { LayoutDashboard } from '@lucide/astro';
+
+const items = [{ title: 'Dashboard', href: '/', icon: LayoutDashboard }];
+const path = Astro.url.pathname;
+---
+
+<aside
+  id="sidebar"
+  class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform data-[open=true]:translate-x-0 md:static md:translate-x-0"
+>
+  <div class="px-4 py-4 text-lg font-bold tracking-tight">TG Boiler Big</div>
+  <nav class="px-2">
+    <p class="px-2 pb-2 text-xs font-medium text-muted-foreground">Menu</p>
+    <ul class="flex flex-col gap-1">
+      {
+        items.map((item) => (
+          <li>
+            <a
+              href={item.href}
+              aria-current={path === item.href ? 'page' : undefined}
+              class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium"
+            >
+              <item.icon class="size-4" />
+              <span>{item.title}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</aside>

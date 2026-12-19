@@ -1,88 +1,46 @@
-# Skill: API Communication
+# Skill: Frontend to backend API
 
 ## What it does
-Connects the frontend to backend API endpoints using TanStack React Query 5.
+The frontend talks to the backend in two ways. The browser never calls port 8000 directly.
+
+| Where the code runs | How | Address |
+|---|---|---|
+| page frontmatter, `.astro` component (server) | `apiFetch()` from `src/lib/api.ts` | `API_INTERNAL_URL` (`http://backend:8000` in compose) |
+| React island (browser) | `fetch('/api/...')` | same origin; `src/pages/api/[...path].ts` forwards it to the backend |
+
+The proxy passes method, body, cookies and status as they are. One origin means no CORS and
+first-party cookies.
 
 ## Files involved
-- `src/lib/api.ts` — base API client with fetch wrapper (create once)
-- `src/hooks/use-<resource>.ts` — React Query hooks per resource (create per feature)
-- `src/components/providers.tsx` — QueryClientProvider (already exists)
+- `src/lib/api.ts`: `apiFetch<T>(path, init)`, throws `ApiError` on a non-2xx answer
+- `src/lib/api-proxy.ts`, `src/pages/api/[...path].ts`: the `/api/*` forwarder
+- `compose.yaml`: `API_INTERNAL_URL` of the `frontend` service
 
-## Flow
-1. **Create API client** (`src/lib/api.ts`) — a thin fetch wrapper that handles base URL, headers, and error responses
-2. **Create a hook** (`src/hooks/use-<resource>.ts`) — wraps `useQuery` / `useMutation` for a specific backend resource
-3. **Use the hook** in a client component
-
-## Example — API client (create once)
-```tsx
-// src/lib/api.ts
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
-export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    ...options,
-  });
-  if (!res.ok) {
-    throw new Error(`API error: ${res.status}`);
-  }
-  return res.json() as Promise<T>;
+## Examples
+Server side, in a page:
+```astro
+---
+import { apiFetch, ApiError } from '@/lib/api';
+let items: Item[] = [];
+try {
+  items = await apiFetch<Item[]>('/items');
+} catch (error) {
+  if (!(error instanceof ApiError)) throw error;
 }
+---
+```
+Browser side, in an island:
+```ts
+const response = await fetch('/api/items', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ name }),
+});
+if (!response.ok) throw new Error(`API answered ${response.status}`);
 ```
 
-## Example — query hook (read)
-```tsx
-// src/hooks/use-users.ts
-"use client";
-
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "@/lib/api";
-
-interface User {
-  id: number;
-  name: string;
-}
-
-export function useUsers() {
-  return useQuery<User[]>({
-    queryKey: ["users"],
-    queryFn: () => apiFetch("/users"),
-  });
-}
-
-export function useCreateUser() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (data: { name: string }) =>
-      apiFetch("/users", { method: "POST", body: JSON.stringify(data) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
-  });
-}
-```
-
-## Example — usage in component
-```tsx
-// src/components/user-list.tsx
-"use client";
-
-import { useUsers } from "@/hooks/use-users";
-
-export function UserList() {
-  const { data: users, isLoading, error } = useUsers();
-
-  if (isLoading) return <div>Loading...</div>;
-  if (error) return <div>Error: {error.message}</div>;
-
-  return (
-    <ul>
-      {users?.map((user) => <li key={user.id}>{user.name}</li>)}
-    </ul>
-  );
-}
-```
-
-## How to extend
-- One hook file per resource/feature (e.g., `use-orders.ts`, `use-auth.ts`)
-- Keep query keys consistent — always `["resource", ...params]`
-- For mutations that modify data — always `invalidateQueries` on success
-- Set `NEXT_PUBLIC_API_URL` in `.env.local` for non-default backend URL
+## Pitfalls
+- `apiFetch` paths start after `/api`: `apiFetch('/items')` calls `/api/items`.
+- After a change in the browser (POST from an island), reload server-rendered data with
+  `location.reload()` or keep that data in the island.
+- Every backend route lives under `/api` (`backend/app/api/router.py`), or the proxy cannot reach it.

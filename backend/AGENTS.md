@@ -1,85 +1,63 @@
 # AGENTS.md
 
 ## Stack technologiczny (Backend)
-- **Python 3.14+** z **FastAPI** (async ASGI via Uvicorn)
-- **SQLAlchemy 2.0+** (async) z **asyncpg** jako driver do PostgreSQL
+- **Python 3.15** z **FastAPI** (async, Uvicorn)
+- **SQLAlchemy 2.1** (async) z **asyncpg** jako driver do PostgreSQL
 - **Alembic** do migracji bazy danych
 - **Pydantic 2** do walidacji danych i konfiguracji
-- **Temporal** jako silnik workflow (definiowanie workflow + activities)
-- **Redis 8** jako cache / message broker
-- **structlog** do logowania
-- **httpx** jako async HTTP client
-- **UV** jako package manager
+- **Procrastinate** jako kolejka zadań w tle, w tej samej bazie Postgres
+- **`app/core/kv.py`** zamiast Redisa: cache z TTL, jednorazowe tokeny, liczniki, limity zapytań
+- **structlog** do logowania, **httpx** jako async HTTP client
+- **uv** jako package manager
+
+Postgres to jedyny serwis z danymi. Nie dodawaj Redisa, Temporala, RabbitMQ
+ani Celery: kolejka i cache mieszczą się w Postgresie.
 
 ---
 
 ## Procesy backendowe
-Backend nie ma własnego `Dockerfile` ani `docker-compose.yml`. Buduje go
-główny `Dockerfile` w katalogu głównym (target `app`), a uruchamia
-`compose.yaml` z katalogu głównego.
 
-W kontenerze `app` backend działa jako dwa procesy pod supervisorem, obok
-procesu frontendu:
+Backend nie ma własnego `Dockerfile` ani compose. Buduje go główny
+`Dockerfile` (target `backend`), a uruchamia `compose.yaml` z katalogu głównego.
 
-| Proces     | Opis                                               |
-|------------|----------------------------------------------------|
-| api        | FastAPI REST API (port 8000)                       |
-| worker     | Temporal worker - przetwarza workflow              |
+| Serwis    | Komenda               | Opis |
+|-----------|-----------------------|------|
+| `migrate` | `alembic upgrade head`| migracje, raz przed startem API |
+| `backend` | `serve`               | FastAPI na porcie 8000 i worker kolejki w tym samym procesie |
+| (opcja)   | `worker`              | osobny worker, gdy `EMBED_WORKER=false` (`skills/backend/docker.md`) |
 
-Migracje Alembic nie są osobnym serwisem — wykonuje je `docker/entrypoint.sh`
-przed startem supervisora (z retry, na wypadek gdyby baza jeszcze nie
-przyjmowała połączeń).
+## Układ `app/`
 
-Zależności infrastrukturalne:
+| Ścieżka | Co tam jest |
+|---|---|
+| `api/` | routery FastAPI; `router.py` składa je pod prefiksem `/api` |
+| `core/` | silnik kolejki (`jobs.py`) i kv (`kv.py`). Zmieniaj tylko, gdy naprawdę trzeba |
+| `jobs/` | zadania i crony aplikacji (`tasks.py`), obiekt `jobs`, skrypt `worker` |
+| `models/` | modele SQLAlchemy |
+| `config.py`, `database.py`, `logging.py`, `main.py` | ustawienia, sesje bazy, logi, aplikacja |
 
-| Serwis                     | Opis                                      |
-|----------------------------|-------------------------------------------|
-| postgres                   | PostgreSQL 18, non-root                    |
-| redis                      | Redis 8 (Alpine)                           |
-| temporal-schema-setup      | Jednorazowa inicjalizacja schematu        |
-| temporal                   | Temporal Server bez Web UI                 |
-| temporal-create-namespace  | Jednorazowa inicjalizacja namespace       |
-
-Serwisy infrastrukturalne nie publikują portów na hoście. Komunikują się
-wyłącznie wewnątrz sieci Docker Compose.
+`api/example.py` i zadanie `example` w `jobs/tasks.py` to przykład kolejki.
+Usuń je, gdy appka dostanie własne zadania.
 
 ---
 
 ## Uruchomienie w Docker
 
-### Wymagania
-- Docker + Docker Compose
-
-### Start (jedyny wspierany sposób)
 ```bash
-cd tg-boiler-big
-docker compose up --build
+docker compose up -d --build
 ```
-Migracje bazy wykonają się automatycznie przed startem API.
 
-Nie da się uruchomić samego backendu — cały projekt startuje z jednego
-`compose.yaml` w katalogu głównym. Aby zrestartować sam proces API bez
-przebudowy obrazu:
-```bash
-docker compose exec app supervisorctl -c /etc/supervisor/supervisord.conf restart api
-```
+Restart samego API bez przebudowy obrazu: `docker compose restart backend`.
+Lint: `cd backend && uv run ruff check . && uv run ruff format --check .`.
 
 ### Dostępne adresy
-- API: http://localhost:8000
-- API health: http://localhost:8000/health
-- API readiness: http://localhost:8000/health/ready
+- API: http://localhost:8000/api
+- API health: http://localhost:8000/api/health
+- API readiness (sprawdza bazę): http://localhost:8000/api/health/ready
+- Dokumentacja endpointów: http://localhost:8000/docs
 
-Jeśli port 8000 jest zajęty przez inną aplikację — nie zabijaj jej. Zmień port
+Jeśli port 8000 jest zajęty przez inną aplikację, nie zabijaj jej. Zmień port
 zgodnie z procedurą „Konflikty portów" w głównym [AGENTS.md](../AGENTS.md).
-
-### Zatrzymanie
-```bash
-docker compose down
-```
-Aby usunąć dane (volumes):
-```bash
-docker compose down -v
-```
 
 ---
 
@@ -107,9 +85,10 @@ Uzasadnienie: duże pliki zapychają kontekst AI i utrudniają code review.
 - Nie twórz plików testowych, test case'ów, fixture'ów, mocków ani snapshotów
 - Nie dodawaj frameworków testowych, skryptów testowych ani konfiguracji testów lub CI
 - Nie rozszerzaj ani nie poprawiaj istniejących testów automatycznych
-- Backend weryfikuj przez lintery, type-checkery, audyty, uruchomienie stacku w Dockerze oraz ręczne wywołanie endpointu, joba lub workflow
+- Backend weryfikuj przez lintery, type-checkery, audyty, uruchomienie stacku w Dockerze oraz ręczne wywołanie endpointu albo zadania w tle
 
 ### Struktura kodu
 - Logika biznesowa w serwisach, nie w endpointach
-- Temporal: workflow i activities w osobnych plikach
+- Zadania w tle w `app/jobs/`, każdy krok z timeoutem przez `step()` (`skills/backend/new-job.md`)
+- Cache, tokeny i limity przez `app.core.kv`, nie przez nową usługę
 - Migracje: każda zmiana schematu jako osobna migracja Alembic

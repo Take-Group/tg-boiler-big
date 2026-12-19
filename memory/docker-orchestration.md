@@ -1,28 +1,22 @@
 ---
 name: Docker orchestration
-description: One root Dockerfile and one root Compose file; backend and frontend share a single container.
+description: One root Dockerfile and one compose.yaml; Postgres only, one process per container, worker inside the API.
 type: decision
 ---
 
-Decyzja użytkownika (2026-08-03): **jeden główny `Dockerfile` buduje wszystko**,
-a backend i frontend działają w **jednym kontenerze**.
+Decyzja użytkownika (2026-12-19), zastępuje układ z 2026-08-03 (jeden kontener
+z supervisorem, Postgres + Redis + Temporal):
 
-Jedyna komenda startowa, z katalogu głównego repozytorium:
+- Wszystko w Postgresie: kolejka zadań (Procrastinate), cache i limity (`app/core/kv.py`).
+  **Why:** Temporal był używany w ~5%, a ciągnął setki MB RAM-u i CPU. Na pusto stary stos
+  brał ~620 MiB, nowy ~165 MiB (pomiar 2026-12-19). Wzorzec wzięty z projektu PMS.
+- Jeden proces na kontener: `postgres`, `migrate` (jednorazowo), `backend`, `frontend`. Bez supervisora.
+- Worker kolejki chodzi w procesie API (`EMBED_WORKER=true`). Osobny kontener `worker`
+  dopiero, gdy zadania są ciężkie (`skills/backend/docker.md`).
+- Frontend to Astro na Bunie zamiast Next.js; React tylko w wyspach.
 
-```bash
-docker compose up --build
-```
-
-Osobne pliki `backend/docker-compose.yml`, `frontend/docker-compose.yml`,
-`backend/Dockerfile`, `backend/Dockerfile.postgres`, `backend/Dockerfile.redis`
-i `frontend/Dockerfile` zostały usunięte. Nie odtwarzaj ich — użytkownik
-świadomie wybrał układ jednoplikowy.
-
-Kompromis zaakceptowany przez użytkownika mimo wyraźnego ostrzeżenia:
-brak hot-reloadu (frontend leci na buildzie produkcyjnym, backend bez
-`--reload`), wspólne logi i wspólny restart obu warstw. Nie "poprawiaj" tego
-wracając do osobnych kontenerów bez pytania.
+**How to apply:** nie dodawaj Redisa, Temporala ani innej kolejki bez pytania użytkownika.
+Jedyna komenda startowa: `docker compose up -d --build` z katalogu głównego. Hot-reloadu
+nie ma, obrazy są produkcyjne.
 
 Wolumen PostgreSQL to `pgdata` projektu Compose (`tg-boiler-big_pgdata`).
-
-Szczegóły techniczne i pułapki: `skills/backend/docker-single-image.md`.
