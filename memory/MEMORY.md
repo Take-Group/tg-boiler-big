@@ -1,7 +1,3 @@
-- [Project Overview](project_overview.md) — boilerplate AI dla osób nietechnicznych, Docker-only, SOLID, max 600 linii
 - [UI Design System](ui-design-system.md) — font sans, dark slate/navy + teal primary, kursory, konwencje modali/tabel/dashboardów
 - [Known issues](known-issues.md) — TypeScript 6 przez @astrojs/check, migracja przy podbiciu Procrastinate, overrides w Bunie, fałszywe CVE w postgres
-- [Project timezone](timezone.md) — `Europe/Warsaw` dla usług, reguł biznesowych i prezentacji
-- [Docker orchestration](docker-orchestration.md) — sam Postgres (kolejka i kv), jeden proces na kontener, worker w procesie API, Astro
-- [Konflikty portów](port-conflicts.md) — port zajęty? zmień go u siebie na losowy, nigdy nie zabijaj cudzego stacku
 - [Git workflow](git-workflow.md) — commit i push prosto na `main`, bez gałęzi i PR-ów

@@ -55,23 +55,6 @@ cd frontend && bun install && bun run check && bun run build
   z walidacją na żywo, odświeżanych tabel, okien dialogowych.
 - Prosty przełącznik (menu, rozwijana sekcja) to `<script>` w komponencie `.astro`, nie wyspa.
 
-### SOLID
-
-- **S** — Single Responsibility: każdy komponent i moduł odpowiada za jedną rzecz.
-- **O** — Open/Closed: rozszerzaj zachowanie przez props i kompozycję, nie przez modyfikację istniejących komponentów.
-- **L** — Liskov Substitution: komponenty opakowujące przyjmują te same props co bazowe.
-- **I** — Interface Segregation: eksportuj małe, dedykowane typy.
-- **D** — Dependency Inversion: komponenty korzystają z `src/lib/`, nie z ręcznych `fetch` rozsianych po kodzie.
-
-### Limity rozmiaru
-
-- **Maksymalnie 600 linii na plik.** Jeśli plik przekracza limit, rozdziel go na mniejsze moduły.
-
-### Bezwzględny zakaz pisania testów automatycznych
-
-**AI nie może w żadnym przypadku tworzyć ani modyfikować testów automatycznych.**
-
-- Nie twórz plików testowych, test case'ów, fixture'ów, mocków ani snapshotów.
-- Nie dodawaj frameworków testowych, skryptów testowych ani konfiguracji testów lub CI.
-- Nie rozszerzaj ani nie poprawiaj istniejących testów automatycznych.
-- Frontend weryfikuj przez `bun run check`, build, audyt i ręczne sprawdzenie działania w Dockerze.
+### Pozostałe
+- Komponenty korzystają z `src/lib/`, nie z ręcznych `fetch` rozsianych po kodzie.
+- SOLID, limit 600 linii na plik i testy: główny [AGENTS.md](../AGENTS.md).

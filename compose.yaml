@@ -45,7 +45,7 @@ services:
         condition: service_healthy
 
   # API and the job worker in one process (EMBED_WORKER). Heavy jobs: set EMBED_WORKER=false here and add a
-  # `worker` service on the same image with `command: ["worker"]` (skills/backend/new-job.md).
+  # `worker` service on the same image with `command: ["worker"]` (skills/backend/docker.md).
   backend:
     build:
       context: .
