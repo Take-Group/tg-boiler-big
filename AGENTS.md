@@ -146,12 +146,7 @@ Gdy użytkownik opisze nową funkcjonalność, **zawsze najpierw wejdź w Plan M
 Lepiej zadać 3 pytania za dużo niż zbudować coś źle.
 
 ### SOLID
-Cały kod musi przestrzegać zasad SOLID:
-- **S** — Single Responsibility: każdy plik/klasa/komponent ma jedną odpowiedzialność
-- **O** — Open/Closed: rozszerzaj przez nowe moduły, nie modyfikuj istniejących
-- **L** — Liskov Substitution: podtypy muszą być wymienne z typami bazowymi
-- **I** — Interface Segregation: małe, dedykowane interfejsy zamiast jednego dużego
-- **D** — Dependency Inversion: zależności od abstrakcji, nie od konkretnych implementacji
+Cały kod przestrzega zasad SOLID. Nowe zachowanie to nowy moduł albo komponent, nie przeróbka istniejącego.
 
 ### Limit rozmiaru plików
 **Maksymalnie 600 linii na plik.** Bez wyjątków.
@@ -163,13 +158,12 @@ Jeśli plik zbliża się do limitu:
 
 Uzasadnienie: duże pliki zapychają kontekst AI i uniemożliwiają efektywną pracę.
 
-### Bezwzględny zakaz pisania testów automatycznych
-**AI nie może w żadnym przypadku tworzyć ani modyfikować testów automatycznych.**
+### Testy automatyczne: tylko kluczowe ścieżki
+Test dostaje tylko to, czego błąd kosztuje pieniądze, dane albo dostęp: kto widzi czyje dane, liczenie kwot i wyników, operacje nieodwracalne. Resztę sprawdzaj linterem, type-checkerem, buildem i ręcznie w Dockerze.
 
-- Nie twórz plików testowych, test case'ów, fixture'ów, mocków ani snapshotów
-- Nie dodawaj frameworków testowych, skryptów testowych ani konfiguracji testów lub CI
-- Nie rozszerzaj ani nie poprawiaj istniejących testów automatycznych
-- Zmiany weryfikuj przez lintery, type-checkery, audyty, build oraz ręczne uruchomienie i sprawdzenie działania w Dockerze
+- Szablon nie ma testów. Pierwsza kluczowa ścieżka appki dostaje test razem z kodem, w `backend/tests/` (`pytest` w grupie `dev` w `backend/pyproject.toml`, prawdziwy Postgres z migracjami od zera).
+- Zmieniasz kluczową ścieżkę: zmień jej test w tej samej zmianie.
+- Dane w testach są zmyślone, a test nigdy nie woła usług z zewnątrz.
 
 ### Weryfikacja przed odpowiedzią
 Za każdym razem gdy zmieniasz kod, **zanim powiesz użytkownikowi że jest gotowe**, musisz:
@@ -226,16 +220,8 @@ Gdy zmieniasz kod objęty skillem — zaktualizuj też skill. Nieaktualny skill 
 - [api-communication.md](skills/frontend/api-communication.md) — dane z backendu: na serwerze Astro i z przeglądarki przez `/api`
 - [timezone.md](skills/frontend/timezone.md) — how to format dates consistently in Polish time
 
-### Firmowe API (MCP — TG Endpoints)
-Jeśli potrzebujesz danych z wewnętrznych projektów firmowych — **Blog CMS, VOD CMS, LP CMS, OSA, OMS, DMS** — korzystaj z firmowego serwera MCP.
-
-- **Strona z instrukcją instalacji:** https://endpoints-mcp.affleaders.com/
-- **Adres połączenia MCP:** https://endpoints-mcp.affleaders.com/mcp
-
-Serwer MCP daje read-only dostęp do endpointów produkcyjnych tych projektów. Workflow:
-1. `list_endpoints` z nazwą projektu → lista dostępnych endpointów
-2. `call_endpoint` z projektem + nazwą endpointu → dane
-3. Opcjonalnie można nadpisać query/path params przez argument `params`
+### Dane z innych aplikacji firmy
+Każda aplikacja firmy ma własny serwer MCP. Gdy potrzebujesz jej danych, użyj jej serwera. Jeśli nie jest podłączony, zapytaj użytkownika.
 
 ### Narzędzia
 Pracujemy głównie z **Claude Code** i **Codex**. Oba narzędzia czytają ten plik, więc trzymaj się tych zasad niezależnie od tego, które narzędzie jest używane.

@@ -36,8 +36,3 @@ bezpieczeństwa zwykle się w tych zakresach mieszczą.
 kasowana w naszym `Dockerfile` (`rm /usr/local/bin/gosu`) i **w finalnym
 systemie plików nie ma żadnej binarki Go** (zweryfikowane skanem
 `find / -xdev -type f -perm -u+x` + `grep go1.`). Nie ma tu czego naprawiać.
-
-## Porty 3000 i 8000 bywają zajęte przez inny projekt
-
-Nie zabijaj cudzego stacku. Procedura zmiany portu jest w `AGENTS.md`
-(sekcja „Konflikty portów"), kontekst w `memory/port-conflicts.md`.

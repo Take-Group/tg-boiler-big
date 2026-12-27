@@ -10,8 +10,8 @@
 - **structlog** do logowania, **httpx** jako async HTTP client
 - **uv** jako package manager
 
-Postgres to jedyny serwis z danymi. Kolejka i cache mieszczą się w nim, więc
-nie dodawaj osobnego serwera kolejki ani cache bez decyzji użytkownika.
+Postgres to jedyny serwis z danymi. Kolejka i cache mieszczą się w nim, a każdy
+osobny serwer to stały koszt pamięci, więc nie dodawaj go bez decyzji użytkownika.
 
 ---
 
@@ -61,31 +61,9 @@ zgodnie z procedurą „Konflikty portów" w głównym [AGENTS.md](../AGENTS.md)
 
 ---
 
-## Zasady dla AI agentów
+## Zasady
 
-### SOLID
-Kod musi przestrzegać zasad SOLID:
-- **S** - Single Responsibility: każda klasa/moduł ma jedną odpowiedzialność
-- **O** - Open/Closed: rozszerzaj przez nowe klasy, nie modyfikuj istniejących
-- **I** - Interface Segregation: małe, specyficzne interfejsy zamiast jednego dużego
-- **L** - Liskov Substitution: podtypy muszą być wymienne z typami bazowymi
-- **D** - Dependency Inversion: zależności od abstrakcji, nie od konkretów
-
-### Limit rozmiaru plików
-**Maksymalnie 600 linii na plik.** Jeśli plik przekracza ten limit:
-1. Wydziel logikę do osobnych modułów
-2. Rozbij duże klasy na mniejsze (zgodnie z SRP)
-3. Przenieś helpery/utils do dedykowanych plików
-
-Uzasadnienie: duże pliki zapychają kontekst AI i utrudniają code review.
-
-### Bezwzględny zakaz pisania testów automatycznych
-**AI nie może w żadnym przypadku tworzyć ani modyfikować testów automatycznych.**
-
-- Nie twórz plików testowych, test case'ów, fixture'ów, mocków ani snapshotów
-- Nie dodawaj frameworków testowych, skryptów testowych ani konfiguracji testów lub CI
-- Nie rozszerzaj ani nie poprawiaj istniejących testów automatycznych
-- Backend weryfikuj przez lintery, type-checkery, audyty, uruchomienie stacku w Dockerze oraz ręczne wywołanie endpointu albo zadania w tle
+SOLID, limit 600 linii na plik i testy: główny [AGENTS.md](../AGENTS.md).
 
 ### Struktura kodu
 - Logika biznesowa w serwisach, nie w endpointach
